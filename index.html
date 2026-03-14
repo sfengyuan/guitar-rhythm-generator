@@ -1,0 +1,617 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0">
+<title>Guitar Rhythm Generator</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600;700&family=Bebas+Neue&display=swap" rel="stylesheet">
+<style>
+/* ── Reset & Base ───────────────────────────────────── */
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+:root {
+  --bg:        #0f0f0f;
+  --bg-card:   #181818;
+  --bg-inset:  #111111;
+  --border:    #2e2e2e;
+  --border-hi: #444444;
+  --gold:      #d4a843;
+  --gold-dim:  #a07c2a;
+  --red:       #e05c3a;
+  --cyan:      #4fc3c3;
+  --muted-fg:  #666666;
+  --dim-fg:    #3a3a3a;
+  --text:      #e8e4d8;
+  --text-2:    #888880;
+  --mono: 'IBM Plex Mono', 'Courier New', monospace;
+  --display: 'Bebas Neue', 'Impact', sans-serif;
+}
+
+html, body {
+  background: var(--bg);
+  color: var(--text);
+  font-family: var(--mono);
+  min-height: 100vh;
+  -webkit-font-smoothing: antialiased;
+}
+
+body {
+  display: flex;
+  justify-content: center;
+  padding: 24px 12px 48px;
+}
+
+/* ── Layout ─────────────────────────────────────────── */
+#app {
+  width: 100%;
+  max-width: 640px;
+}
+
+/* ── Header ─────────────────────────────────────────── */
+#header {
+  display: flex;
+  align-items: baseline;
+  gap: 12px;
+  margin-bottom: 24px;
+  padding-bottom: 16px;
+  border-bottom: 2px solid var(--border);
+}
+#header h1 {
+  font-family: var(--display);
+  font-size: clamp(28px, 7vw, 40px);
+  letter-spacing: 0.06em;
+  color: var(--gold);
+  line-height: 1;
+}
+#header .subtitle {
+  font-size: 10px;
+  letter-spacing: 0.22em;
+  text-transform: uppercase;
+  color: var(--muted-fg);
+  padding-bottom: 3px;
+}
+
+/* ── Section wrapper ─────────────────────────────────── */
+.section {
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  margin-bottom: 14px;
+  overflow: hidden;
+}
+.section-head {
+  background: var(--bg-inset);
+  border-bottom: 1px solid var(--border);
+  padding: 8px 16px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.section-tag {
+  font-size: 9px;
+  font-weight: 600;
+  letter-spacing: 0.28em;
+  text-transform: uppercase;
+  color: var(--muted-fg);
+}
+.section-body {
+  padding: 16px;
+}
+
+/* ── Notation (HERO) ─────────────────────────────────── */
+#notation-section {
+  border: 2px solid var(--gold-dim);
+  border-radius: 10px;
+  margin-bottom: 14px;
+  overflow: hidden;
+  background: var(--bg-card);
+}
+#notation-section .section-head {
+  background: #1a1500;
+  border-bottom: 2px solid var(--gold-dim);
+}
+#notation-section .section-tag {
+  color: var(--gold);
+  font-size: 9px;
+}
+
+/* The bars grid */
+#bars-grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 12px;
+  padding: 16px;
+}
+@media (max-width: 420px) {
+  #bars-grid { grid-template-columns: 1fr; }
+}
+
+.bar-card {
+  background: var(--bg-inset);
+  border: 1px solid var(--border-hi);
+  border-radius: 7px;
+  overflow: hidden;
+}
+.bar-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 6px 10px;
+  background: #141414;
+  border-bottom: 1px solid var(--border);
+}
+.bar-num {
+  font-size: 9px;
+  font-weight: 600;
+  letter-spacing: 0.25em;
+  color: var(--muted-fg);
+  text-transform: uppercase;
+}
+.bar-refresh {
+  background: none;
+  border: 1px solid var(--border);
+  border-radius: 50px;
+  padding: 3px 10px;
+  font-family: var(--mono);
+  font-size: 10px;
+  color: var(--muted-fg);
+  cursor: pointer;
+  transition: all 0.15s;
+  letter-spacing: 0.05em;
+}
+.bar-refresh:hover {
+  border-color: var(--gold);
+  color: var(--gold);
+}
+
+/* Beat row */
+.beat-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-around;
+  padding: 14px 10px;
+  gap: 6px;
+}
+.beat-cell {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  flex: 1;
+}
+.beat-sym {
+  font-family: var(--display);
+  font-size: clamp(30px, 9vw, 42px);
+  line-height: 1;
+  transition: color 0.2s;
+}
+.beat-sym.normal  { color: var(--text); }
+.beat-sym.accent  { color: var(--gold); text-shadow: 0 0 12px rgba(212,168,67,0.4); }
+.beat-sym.muted   { color: var(--cyan); opacity: 0.75; }
+.beat-sym.rest    { color: var(--dim-fg); }
+
+.beat-label {
+  font-size: 8px;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+.beat-label.normal  { color: var(--muted-fg); }
+.beat-label.accent  { color: var(--gold-dim); }
+.beat-label.muted   { color: #3a7a7a; }
+.beat-label.rest    { color: #333; }
+
+/* separators between beats */
+.beat-sep {
+  color: var(--dim-fg);
+  font-size: 16px;
+  flex: 0 0 auto;
+  align-self: center;
+  margin-bottom: 16px;
+}
+
+/* ── Legend strip ────────────────────────────────────── */
+#legend-strip {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 16px;
+  padding: 10px 16px;
+  background: #0f0f0f;
+  border-top: 1px solid var(--border);
+}
+.leg {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 10px;
+  color: var(--muted-fg);
+}
+.leg-sym {
+  font-family: var(--display);
+  font-size: 15px;
+  line-height: 1;
+}
+.leg-sym.normal { color: var(--text); }
+.leg-sym.accent { color: var(--gold); }
+.leg-sym.muted  { color: var(--cyan); }
+.leg-sym.rest   { color: #444; }
+
+/* ── Weight inputs ───────────────────────────────────── */
+.weights-grid {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 10px;
+}
+@media (max-width: 360px) {
+  .weights-grid { grid-template-columns: repeat(2, 1fr); }
+}
+
+.w-cell {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+.w-label {
+  font-size: 9px;
+  font-weight: 600;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+}
+.w-label.normal { color: var(--text-2); }
+.w-label.accent { color: var(--gold-dim); }
+.w-label.muted  { color: #3a7a7a; }
+.w-label.rest   { color: #444; }
+
+.w-input {
+  font-family: var(--mono);
+  font-size: 20px;
+  font-weight: 700;
+  width: 100%;
+  padding: 8px 6px;
+  border-radius: 6px;
+  border: 1px solid var(--border-hi);
+  background: var(--bg-inset);
+  color: var(--text);
+  text-align: center;
+  outline: none;
+  transition: border-color 0.15s;
+  -moz-appearance: textfield;
+}
+.w-input::-webkit-inner-spin-button,
+.w-input::-webkit-outer-spin-button { -webkit-appearance: none; }
+.w-input:focus { border-color: var(--gold); }
+.w-input.w-accent:focus { border-color: var(--gold); }
+
+#weight-total {
+  font-size: 10px;
+  letter-spacing: 0.1em;
+  text-align: right;
+  margin-top: 8px;
+  color: var(--muted-fg);
+}
+#weight-total.warn { color: var(--red); }
+
+/* ── Options ─────────────────────────────────────────── */
+.opt-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.opt-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  cursor: pointer;
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  transition: border-color 0.15s, background 0.15s;
+  user-select: none;
+}
+.opt-row:hover { border-color: var(--border-hi); background: #151515; }
+.opt-row input[type=checkbox] {
+  display: none;
+}
+.opt-box {
+  width: 16px;
+  height: 16px;
+  border: 1.5px solid var(--border-hi);
+  border-radius: 3px;
+  flex: 0 0 16px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: all 0.15s;
+}
+.opt-box::after {
+  content: '';
+  width: 8px;
+  height: 8px;
+  background: var(--gold);
+  border-radius: 1px;
+  opacity: 0;
+  transition: opacity 0.15s;
+}
+.opt-row:has(input:checked) .opt-box {
+  border-color: var(--gold);
+}
+.opt-row:has(input:checked) .opt-box::after { opacity: 1; }
+
+.opt-text {
+  font-size: 12px;
+  color: var(--text-2);
+  line-height: 1.4;
+}
+.opt-text strong {
+  display: block;
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--text);
+  letter-spacing: 0.05em;
+  margin-bottom: 2px;
+}
+
+/* ── Generate button ─────────────────────────────────── */
+#generate-btn {
+  width: 100%;
+  padding: 16px;
+  font-family: var(--display);
+  font-size: 22px;
+  letter-spacing: 0.12em;
+  background: var(--gold);
+  color: #0a0800;
+  border: none;
+  border-radius: 8px;
+  cursor: pointer;
+  transition: all 0.18s;
+  margin-top: 4px;
+}
+#generate-btn:hover { background: #e8bc55; transform: translateY(-1px); }
+#generate-btn:active { transform: translateY(0); }
+
+/* ── Animate in ──────────────────────────────────────── */
+@keyframes beat-pop {
+  0%   { transform: scale(0.8); opacity: 0; }
+  60%  { transform: scale(1.08); }
+  100% { transform: scale(1);  opacity: 1; }
+}
+.beat-sym.pop {
+  animation: beat-pop 0.28s cubic-bezier(.22,1,.36,1) both;
+}
+</style>
+</head>
+<body>
+<div id="app">
+
+  <!-- Header -->
+  <div id="header">
+    <h1>Rhythm Gen</h1>
+    <span class="subtitle">Guitar strumming practice</span>
+  </div>
+
+  <!-- Notation (hero) -->
+  <div class="section" id="notation-section">
+    <div class="section-head">
+      <span class="section-tag">— Notation —</span>
+      <span id="pattern-label" style="font-size:9px;color:#555;letter-spacing:0.1em"></span>
+    </div>
+    <div id="bars-grid"></div>
+    <div id="legend-strip">
+      <div class="leg"><span class="leg-sym normal">4</span><span>normal</span></div>
+      <div class="leg"><span class="leg-sym accent">➍</span><span>accent</span></div>
+      <div class="leg"><span class="leg-sym muted">x</span><span>muted</span></div>
+      <div class="leg"><span class="leg-sym rest">0</span><span>rest</span></div>
+    </div>
+  </div>
+
+  <!-- Weights -->
+  <div class="section">
+    <div class="section-head">
+      <span class="section-tag">— Weight Settings —</span>
+      <span id="weight-total">total: 100</span>
+    </div>
+    <div class="section-body">
+      <div class="weights-grid">
+        <div class="w-cell">
+          <span class="w-label normal">Normal</span>
+          <input class="w-input" type="number" id="w-normal" value="50" min="0" max="100" oninput="updateTotal()">
+        </div>
+        <div class="w-cell">
+          <span class="w-label accent">Accent</span>
+          <input class="w-input w-accent" type="number" id="w-accent" value="20" min="0" max="100" oninput="updateTotal()">
+        </div>
+        <div class="w-cell">
+          <span class="w-label muted">Muted</span>
+          <input class="w-input" type="number" id="w-muted" value="15" min="0" max="100" oninput="updateTotal()">
+        </div>
+        <div class="w-cell">
+          <span class="w-label rest">Rest</span>
+          <input class="w-input" type="number" id="w-rest" value="15" min="0" max="100" oninput="updateTotal()">
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Options -->
+  <div class="section">
+    <div class="section-head">
+      <span class="section-tag">— Options —</span>
+    </div>
+    <div class="section-body">
+      <div class="opt-list">
+        <label class="opt-row">
+          <input type="checkbox" id="opt-downbeat" checked>
+          <div class="opt-box"></div>
+          <div class="opt-text">
+            <strong>Downbeat Protection</strong>
+            Bar 1 beat 1 must be normal or accent
+          </div>
+        </label>
+        <label class="opt-row">
+          <input type="checkbox" id="opt-abac">
+          <div class="opt-box"></div>
+          <div class="opt-text">
+            <strong>A-B-A-C Pattern</strong>
+            Bar 1 = Bar 3, Bar 2 ≠ Bar 4
+          </div>
+        </label>
+      </div>
+    </div>
+  </div>
+
+  <!-- Generate -->
+  <button id="generate-btn" onclick="generateAll()">GENERATE RHYTHM</button>
+
+</div>
+
+<script>
+(function() {
+  const BARS = 4, BEATS = 4;
+  const ACCENT_SYMS = ['➊','➋','➌','➍'];
+  const NORMAL_SYMS = ['1','2','3','4'];
+  const TYPES = ['normal','accent','muted','rest'];
+  let bars = [[],[],[],[]];
+
+  function getWeights() {
+    return [
+      parseFloat(document.getElementById('w-normal').value)||0,
+      parseFloat(document.getElementById('w-accent').value)||0,
+      parseFloat(document.getElementById('w-muted').value)||0,
+      parseFloat(document.getElementById('w-rest').value)||0,
+    ];
+  }
+
+  function pickBeat(weights) {
+    const total = weights.reduce((s,w)=>s+w,0);
+    if (total<=0) return 'normal';
+    let r = Math.random()*total;
+    for (let i=0;i<TYPES.length;i++) { r-=weights[i]; if(r<0) return TYPES[i]; }
+    return 'normal';
+  }
+
+  function generateBar(barIndex) {
+    const weights = getWeights();
+    const downbeat = document.getElementById('opt-downbeat').checked;
+    let beats=[], accents=0;
+    for (let b=0;b<BEATS;b++) {
+      let type, tries=0;
+      while(tries<100) {
+        type = pickBeat(weights);
+        if (barIndex===0 && b===0 && downbeat && (type==='rest'||type==='muted')) { tries++; continue; }
+        if (type==='rest' && b>0 && beats[b-1].type==='rest') { tries++; continue; }
+        if (type==='accent' && accents>=2) { tries++; continue; }
+        break;
+      }
+      if(type==='accent') accents++;
+      beats.push({type});
+    }
+    return beats;
+  }
+
+  function barsEqual(a,b) { return a.every((beat,i)=>beat.type===b[i].type); }
+
+  function generateAll() {
+    const abac = document.getElementById('opt-abac').checked;
+    if (abac) {
+      bars[0]=generateBar(0);
+      bars[1]=generateBar(1);
+      bars[2]=bars[0].map(b=>({...b}));
+      let tries=0; do { bars[3]=generateBar(3); tries++; } while(tries<50 && barsEqual(bars[3],bars[1]));
+    } else {
+      for(let i=0;i<BARS;i++) bars[i]=generateBar(i);
+    }
+    render();
+  }
+
+  function refreshBar(i) {
+    const abac=document.getElementById('opt-abac').checked;
+    if(abac&&(i===0||i===2)) {
+      bars[0]=generateBar(0); bars[2]=bars[0].map(b=>({...b}));
+    } else if(abac&&i===3) {
+      let tries=0; do{bars[3]=generateBar(3);tries++;}while(tries<50&&barsEqual(bars[3],bars[1]));
+    } else {
+      bars[i]=generateBar(i);
+    }
+    render(i);
+  }
+
+  function symFor(beat, idx) {
+    if(beat.type==='normal')  return NORMAL_SYMS[idx];
+    if(beat.type==='accent')  return ACCENT_SYMS[idx];
+    if(beat.type==='muted')   return 'x';
+    return '0';
+  }
+  function labelFor(t) {
+    return {normal:'norm',accent:'acct',muted:'mute',rest:'rest'}[t];
+  }
+
+  function render(changedBar) {
+    const grid = document.getElementById('bars-grid');
+    const abac = document.getElementById('opt-abac').checked;
+
+    // Rebuild entire grid each time (simple)
+    grid.innerHTML = '';
+    bars.forEach((bar,bi) => {
+      const card = document.createElement('div');
+      card.className='bar-card';
+
+      // Header
+      const hd=document.createElement('div'); hd.className='bar-header';
+      const num=document.createElement('span'); num.className='bar-num';
+      let tag=`Bar ${bi+1}`;
+      if(abac) tag+= bi===0||bi===2?' · A':(bi===1?' · B':' · C');
+      num.textContent=tag;
+      const btn=document.createElement('button'); btn.className='bar-refresh';
+      btn.textContent='↺ refresh';
+      btn.onclick=(e)=>{e.stopPropagation();refreshBar(bi);};
+      hd.appendChild(num); hd.appendChild(btn);
+      card.appendChild(hd);
+
+      // Beat row
+      const row=document.createElement('div'); row.className='beat-row';
+      bar.forEach((beat,bi2)=>{
+        const cell=document.createElement('div'); cell.className='beat-cell';
+        const sym=document.createElement('div');
+        sym.className=`beat-sym ${beat.type}`;
+        // animate if this bar was just refreshed
+        if(changedBar===undefined || changedBar===bi || (abac&&(bi===0||bi===2)&&(changedBar===0||changedBar===2))) {
+          sym.classList.add('pop');
+          sym.style.animationDelay=(bi2*45)+'ms';
+        }
+        sym.textContent=symFor(beat,bi2);
+        const lbl=document.createElement('div');
+        lbl.className=`beat-label ${beat.type}`;
+        lbl.textContent=labelFor(beat.type);
+        cell.appendChild(sym); cell.appendChild(lbl);
+
+        if(bi2<3) {
+          row.appendChild(cell);
+          const sep=document.createElement('div'); sep.className='beat-sep'; sep.textContent='·';
+          row.appendChild(sep);
+        } else {
+          row.appendChild(cell);
+        }
+      });
+      card.appendChild(row);
+      grid.appendChild(card);
+    });
+
+    // Pattern label
+    const lbl=document.getElementById('pattern-label');
+    lbl.textContent = abac ? 'A · B · A · C' : 'FREE · 4 BARS';
+  }
+
+  window.generateAll=generateAll;
+  window.refreshBar=refreshBar;
+  window.updateTotal=function(){
+    const w=getWeights(), t=w.reduce((s,v)=>s+v,0);
+    const el=document.getElementById('weight-total');
+    el.textContent='total: '+t;
+    el.className=Math.abs(t-100)>1?'warn':'';
+  };
+
+  generateAll();
+})();
+</script>
+</body>
+</html>
